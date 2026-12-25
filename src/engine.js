@@ -263,8 +263,9 @@
   /**
    * Normalize input pixels to flat array of [r, g, b] samples.
    * Supports RGBA Uint8ClampedArray/Uint8Array, RGB arrays, and object arrays.
+   * Pass channels = 3 or 4 to disambiguate flat arrays whose length is divisible by 12.
    */
-  function parsePixels(pixels, quality = 1) {
+  function parsePixels(pixels, quality = 1, channels) {
     if (!pixels) return [];
     const samples = [];
     const q = Math.max(1, Math.floor(quality || 1));
@@ -287,7 +288,8 @@
       }
 
       // TypedArray or flat number array
-      const isRgba = pixels.length % 4 === 0 && pixels.length >= 4;
+      const isRgba =
+        channels === 4 ? true : channels === 3 ? false : pixels.length % 4 === 0 && pixels.length >= 4;
       const step = isRgba ? 4 * q : 3 * q;
 
       if (isRgba) {
@@ -401,35 +403,76 @@
    * @param {(k: number) => Array<{ r: number, g: number, b: number, count: number }>} quantize
    * @param {number} targetK
    * @param {Array<{ r: number, g: number, b: number }>} lockedColors
+   * @param {Array<[number, number, number]>} [samples]
    */
-  function quantizeAroundLocked(quantize, targetK, lockedColors) {
-    const locked = lockedColors.slice(0, targetK).map((c) => {
+  function quantizeAroundLocked(quantize, targetK, lockedColors, samples) {
+    const effectiveK = Math.max(targetK, lockedColors.length);
+    const locked = lockedColors.map((c) => {
       const r = Math.max(0, Math.min(255, Math.round(c.r)));
       const g = Math.max(0, Math.min(255, Math.round(c.g)));
       const b = Math.max(0, Math.min(255, Math.round(c.b)));
-      return { r, g, b, hex: rgbToHex(r, g, b), count: 1, locked: true };
+      return { r, g, b, hex: rgbToHex(r, g, b), count: 0, locked: true };
     });
-    const remainingK = targetK - locked.length;
-    if (remainingK <= 0) return locked;
+    const remainingK = effectiveK - locked.length;
 
-    const lockedLab = locked.map((c) => rgbToOklab(c.r, c.g, c.b));
-    const isClear = (s) => {
-      const p = rgbToOklab(s.r, s.g, s.b);
-      return lockedLab.every((q) => Math.hypot(p.L - q.L, p.a - q.a, p.b - q.b) >= MIN_SWATCH_DIST);
-    };
+    let kept = [];
+    if (remainingK > 0) {
+      const lockedLab = locked.map((c) => rgbToOklab(c.r, c.g, c.b));
+      const isClear = (s) => {
+        const p = rgbToOklab(s.r, s.g, s.b);
+        return lockedLab.every((q) => Math.hypot(p.L - q.L, p.a - q.a, p.b - q.b) >= MIN_SWATCH_DIST);
+      };
 
-    let request = remainingK;
-    let kept;
-    for (;;) {
-      const generated = quantize(request);
-      kept = generated.filter(isClear);
-      // Quantizers cap at 256 colors, so an exhausted image or the cap ends the loop
-      if (kept.length >= remainingK || generated.length < request) break;
-      request += remainingK - kept.length;
+      const MAX_REQUEST = 256;
+      let request = Math.min(MAX_REQUEST, remainingK);
+      for (let attempt = 0; attempt < 16; attempt++) {
+        const generated = quantize(request);
+        kept = generated.filter(isClear);
+        if (kept.length >= remainingK || generated.length < request || request >= MAX_REQUEST) break;
+        const rejected = generated.length - kept.length;
+        request = Math.min(MAX_REQUEST, request + Math.max(remainingK - kept.length, rejected));
+      }
+      // One split can clear two swatches at once; drop the smallest overshoot
+      if (kept.length > remainingK) kept = kept.sort((a, b) => b.count - a.count).slice(0, remainingK);
     }
-    // One split can clear two swatches at once; drop the smallest overshoot
-    if (kept.length > remainingK) kept = kept.sort((a, b) => b.count - a.count).slice(0, remainingK);
-    return [...locked, ...kept];
+
+    const result = [...locked, ...kept];
+
+    // Recompute pixel coverage across locked and unlocked swatches so dominance/similarity sorts and % stay accurate
+    if (locked.length > 0 && samples && samples.length > 0 && result.length > 0) {
+      const resultLabs = result.map((c) => rgbToOklab(c.r, c.g, c.b));
+      const sub = subsample(samples, Math.max(4096, Math.floor(524288 / result.length)));
+      const scale = samples.length / sub.length;
+      const counts = new Uint32Array(result.length);
+      const cache = new Map();
+      for (let i = 0; i < sub.length; i++) {
+        const s = sub[i];
+        const key = (s[0] << 16) | (s[1] << 8) | s[2];
+        let bestIdx = cache.get(key);
+        if (bestIdx === undefined) {
+          const lab = rgbToOklab(s[0], s[1], s[2]);
+          let bestDist = Infinity;
+          bestIdx = 0;
+          for (let j = 0; j < resultLabs.length; j++) {
+            const dL = lab.L - resultLabs[j].L;
+            const da = lab.a - resultLabs[j].a;
+            const db = lab.b - resultLabs[j].b;
+            const d = dL * dL + da * da + db * db;
+            if (d < bestDist) {
+              bestDist = d;
+              bestIdx = j;
+            }
+          }
+          cache.set(key, bestIdx);
+        }
+        counts[bestIdx]++;
+      }
+      for (let j = 0; j < result.length; j++) {
+        result[j].count = Math.round(counts[j] * scale);
+      }
+    }
+
+    return result;
   }
 
   /**
@@ -444,15 +487,16 @@
    * @returns {Array<{ r: number, g: number, b: number, hex: string, count: number, locked: boolean }>}
    */
   function kmeans(pixels, k, lockedColors = [], quality = 1, maxIterations = 25, mode = 'balanced') {
-    const targetK = Math.max(1, Math.min(256, Math.floor(k || 16)));
+    const validLocked = Array.isArray(lockedColors) ? lockedColors : [];
+    const targetK = Math.max(1, Math.min(256, Math.floor(k || 16)), validLocked.length);
 
     // Lloyd's cost is samples x k x iterations, so samples are capped to a fixed work budget of ~2M distance
     // evaluations per iteration: small palettes see every pixel, 256 colors see 8192 samples.
     const samples = subsample(parsePixels(pixels, quality), Math.max(8192, Math.floor(2097152 / targetK)));
 
     if (samples.length === 0) {
-      if (lockedColors && lockedColors.length > 0) {
-        return lockedColors.slice(0, targetK).map((c) => ({
+      if (validLocked.length > 0) {
+        return validLocked.map((c) => ({
           r: c.r,
           g: c.g,
           b: c.b,
@@ -473,7 +517,6 @@
     }
 
     // If unique colors <= targetK and no locked colors need preservation
-    const validLocked = Array.isArray(lockedColors) ? lockedColors : [];
     if (colorMap.size <= targetK && validLocked.length === 0) {
       const res = [];
       for (const [key, count] of colorMap.entries()) {
@@ -770,13 +813,13 @@
    * @returns {Array<{ r: number, g: number, b: number, hex: string, count: number, locked: boolean }>}
    */
   function buildWuPalette(pixels, maxColors, lockedColors = [], quality = 1) {
-    const targetK = Math.max(1, Math.min(256, Math.floor(maxColors || 16)));
-    const samples = parsePixels(pixels, quality);
     const validLocked = Array.isArray(lockedColors) ? lockedColors : [];
+    const targetK = Math.max(1, Math.min(256, Math.floor(maxColors || 16)), validLocked.length);
+    const samples = parsePixels(pixels, quality);
 
     if (samples.length === 0) {
       if (validLocked.length > 0) {
-        return validLocked.slice(0, targetK).map((c) => ({
+        return validLocked.map((c) => ({
           r: c.r,
           g: c.g,
           b: c.b,
@@ -788,7 +831,7 @@
       return [{ r: 0, g: 0, b: 0, hex: '#000000', count: 1, locked: false }];
     }
 
-    return quantizeAroundLocked((k) => wuQuantize(samples, k), targetK, validLocked);
+    return quantizeAroundLocked((k) => wuQuantize(samples, k), targetK, validLocked, samples);
   }
 
   /**
@@ -1035,13 +1078,13 @@
    * @returns {Array<{ r: number, g: number, b: number, hex: string, count: number, locked: boolean }>}
    */
   function buildMedianCutPalette(pixels, maxColors, lockedColors = [], quality = 1) {
-    const targetK = Math.max(1, Math.min(256, Math.floor(maxColors || 16)));
-    const samples = parsePixels(pixels, quality);
     const validLocked = Array.isArray(lockedColors) ? lockedColors : [];
+    const targetK = Math.max(1, Math.min(256, Math.floor(maxColors || 16)), validLocked.length);
+    const samples = parsePixels(pixels, quality);
 
     if (samples.length === 0) {
       if (validLocked.length > 0) {
-        return validLocked.slice(0, targetK).map((c) => ({
+        return validLocked.map((c) => ({
           r: c.r,
           g: c.g,
           b: c.b,
@@ -1053,7 +1096,7 @@
       return [{ r: 0, g: 0, b: 0, hex: '#000000', count: 1, locked: false }];
     }
 
-    return quantizeAroundLocked((k) => medianCutQuantize(samples, k), targetK, validLocked);
+    return quantizeAroundLocked((k) => medianCutQuantize(samples, k), targetK, validLocked, samples);
   }
 
   /**
@@ -1154,13 +1197,13 @@
    * @returns {Array<{ r: number, g: number, b: number, hex: string, count: number, locked: boolean }>}
    */
   function buildKMeansFastPalette(pixels, maxColors, lockedColors = [], quality = 1, mode = 'balanced') {
-    const targetK = Math.max(1, Math.min(256, Math.floor(maxColors || 16)));
-    const samples = parsePixels(pixels, quality);
     const validLocked = Array.isArray(lockedColors) ? lockedColors : [];
+    const targetK = Math.max(1, Math.min(256, Math.floor(maxColors || 16)), validLocked.length);
+    const samples = parsePixels(pixels, quality);
 
     if (samples.length === 0) {
       if (validLocked.length > 0) {
-        return validLocked.slice(0, targetK).map((c) => ({
+        return validLocked.map((c) => ({
           r: c.r,
           g: c.g,
           b: c.b,
@@ -1578,11 +1621,16 @@
     median: (pixels, k, locked) => buildMedianCutPalette(pixels, k, locked),
   };
 
-  // Distinct opaque colors in RGBA data, counting stops once past limit
+  // Distinct opaque colors in RGBA data (falling back to all pixels if none are opaque), stopping once past limit
   function countColors(rgba, limit) {
     const seen = new Set();
     for (let i = 0; i < rgba.length && seen.size <= limit; i += 4) {
       if (rgba[i + 3] >= 128) seen.add((rgba[i] << 16) | (rgba[i + 1] << 8) | rgba[i + 2]);
+    }
+    if (seen.size === 0) {
+      for (let i = 0; i < rgba.length && seen.size <= limit; i += 4) {
+        seen.add((rgba[i] << 16) | (rgba[i + 1] << 8) | rgba[i + 2]);
+      }
     }
     return seen.size;
   }
@@ -1641,6 +1689,7 @@
    * Newline-separated hex codes.
    */
   function formatHexPalette(swatches) {
+    if (!swatches.length) return '';
     return swatches.map((s) => s.hex.toLowerCase()).join('\n') + '\n';
   }
 

@@ -154,6 +154,7 @@
       cursor: pointer;
     }
     .dropdown-item:hover { background: rgba(120,120,128,.16); }
+    .mobile-only-item { display: none; }
 
     .btn {
       font-family: var(--font-ui);
@@ -185,6 +186,7 @@
       color: var(--text-main); cursor: pointer; padding: 0;
     }
     .btn-icon:hover { background: rgba(120,120,128,.16); }
+    .btn-icon.active { background: var(--accent); color: var(--accent-text); }
     .btn-icon:disabled { opacity: .35; cursor: default; }
     .btn-icon:disabled:hover { background: transparent; }
     .btn-icon svg, .btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -388,7 +390,7 @@
       cursor: help;
       vertical-align: middle;
     }
-    .help-tip:hover { background: var(--accent); color: var(--accent-text); }
+    .help-tip:hover, .help-tip:focus-visible { background: var(--accent); color: var(--accent-text); outline: none; }
     .floating-tooltip {
       display: none;
       position: fixed;
@@ -620,7 +622,8 @@
       margin: 0 calc(-1px / var(--zoom)) calc(-1px / var(--zoom)) 0;
     }
     /* Divided by the zoom so outlines and lock marks stay a constant screen size */
-    .palette-square-swatch:hover {
+    .palette-square-swatch:hover,
+    .palette-square-swatch:focus-visible {
       outline: calc(2px / var(--zoom)) solid #ffffff;
       outline-offset: calc(-2px / var(--zoom));
       z-index: 1;
@@ -859,6 +862,7 @@
     @media (max-width: 760px) {
       .stage-toolbar { flex-wrap: wrap; height: auto; padding: 6px 12px; }
       #btnSample { display: none; }
+      .mobile-only-item { display: flex; }
       header { padding: 0 8px; }
       .logo-title, .header-sep, .hud-credit { display: none; }
       .header-actions { gap: 2px; }
@@ -921,17 +925,18 @@
 
       <span class="header-sep"></span>
 
-      <button class="btn-icon" id="btnInspector" title="Toggle settings" aria-label="Toggle settings">
+      <button class="btn-icon" id="btnInspector" title="Toggle settings" aria-label="Toggle settings" aria-expanded="false" aria-controls="inspector">
         <svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M10 3v10"/></svg>
       </button>
 
       <button class="btn" id="btnReset" title="Reset all settings to defaults">Reset</button>
 
       <div class="menu-wrap">
-        <button class="btn-icon" id="btnMenu" title="More" aria-label="More options" aria-haspopup="true">
+        <button class="btn-icon" id="btnMenu" title="More" aria-label="More options" aria-haspopup="true" aria-expanded="false" aria-controls="menuDropdown">
           <svg viewBox="0 0 16 16"><circle cx="3.5" cy="8" r="1.1" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.1" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.1" fill="currentColor" stroke="none"/></svg>
         </button>
         <div class="dropdown" id="menuDropdown">
+          <button class="dropdown-item mobile-only-item" id="btnSampleMenu">Load Sample</button>
           <button class="dropdown-item" id="btnTheme">Theme</button>
           <button class="dropdown-item" id="btnHotkeys">Help</button>
           <button class="dropdown-item" id="btnAbout">About</button>
@@ -948,16 +953,16 @@
     <!-- Settings Inspector -->
     <div class="inspector" id="inspector">
       <div class="insp-seg segmented" role="tablist">
-        <button class="seg-btn active" data-segment="extract" role="tab">Extract</button>
-        <button class="seg-btn" data-segment="swatches" role="tab">Swatches</button>
+        <button class="seg-btn active" data-segment="extract" role="tab" aria-selected="true">Extract</button>
+        <button class="seg-btn" data-segment="swatches" role="tab" aria-selected="false">Swatches</button>
       </div>
       <div class="inspector-panels">
 
         <div class="inspector-panel active" data-panel="extract">
           <div class="form-group">
-            <label class="form-label-row">
-              <span class="form-label">Preset<span class="help-tip" data-tip="One-click palette sizes for common art styles.">?</span></span>
-            </label>
+            <div class="form-label-row">
+              <span class="form-label"><label for="stylePresetSelect">Preset</label><span class="help-tip" tabindex="0" role="button" aria-label="Preset help" data-tip="One-click palette sizes for common art styles.">?</span></span>
+            </div>
             <select id="stylePresetSelect">
               <option value="">None</option>
               <option value="4">Retro Handheld (4)</option>
@@ -971,16 +976,16 @@
 
           <div class="form-group">
             <div class="form-label-row">
-              <span class="form-label">Colors<span class="help-tip" data-tip="Number of colors extracted, locked colors included. Capped at 256, or at the image's own color count if lower.">?</span></span>
-              <input type="number" class="form-val-input" id="valColorCount" value="9" min="1" max="256" step="1">
+              <span class="form-label"><label for="paramColorCount">Colors</label><span class="help-tip" tabindex="0" role="button" aria-label="Colors help" data-tip="Number of colors extracted, locked colors included. Capped at 256, or at the image's own color count (5-bit bins for Wu) if lower.">?</span></span>
+              <input type="number" class="form-val-input" id="valColorCount" aria-label="Color count" value="9" min="1" max="256" step="1">
             </div>
             <input type="range" id="paramColorCount" min="1" max="256" step="1" value="9">
           </div>
 
           <div class="form-group">
-            <label class="form-label-row">
-              <span class="form-label">Quantizer<span class="help-tip" data-tip="How pixels are clustered into palette colors.">?</span></span>
-            </label>
+            <div class="form-label-row">
+              <span class="form-label"><label for="quantizerAlgorithmSelect">Quantizer</label><span class="help-tip" tabindex="0" role="button" aria-label="Quantizer help" data-tip="How pixels are clustered into palette colors.">?</span></span>
+            </div>
             <select id="quantizerAlgorithmSelect">
               <option value="wu" selected>Wu</option>
               <option value="median">Median Cut</option>
@@ -990,9 +995,9 @@
           </div>
 
           <div class="form-group" id="balanceGroup">
-            <label class="form-label-row">
-              <span class="form-label">Color Balance<span class="help-tip" data-tip="Balanced weighs coverage and accents; Vibrant favors saturated details; Dominant goes by coverage alone.">?</span></span>
-            </label>
+            <div class="form-label-row">
+              <span class="form-label"><label for="extractionModeSelect">Color Balance</label><span class="help-tip" tabindex="0" role="button" aria-label="Color Balance help" data-tip="Balanced weighs coverage and accents; Vibrant favors saturated details; Dominant goes by coverage alone.">?</span></span>
+            </div>
             <select id="extractionModeSelect">
               <option value="balanced" selected>Balanced</option>
               <option value="vibrant">Vibrant</option>
@@ -1001,9 +1006,9 @@
           </div>
 
           <div class="form-group">
-            <label class="form-label-row">
-              <span class="form-label">Sampling<span class="help-tip" data-tip="Resolution the image is analyzed at; higher catches smaller details.">?</span></span>
-            </label>
+            <div class="form-label-row">
+              <span class="form-label"><label for="samplingQualitySelect">Sampling</label><span class="help-tip" tabindex="0" role="button" aria-label="Sampling help" data-tip="Resolution the image is analyzed at; higher catches smaller details.">?</span></span>
+            </div>
             <select id="samplingQualitySelect">
               <option value="128">Low (128px)</option>
               <option value="256">Medium (256px)</option>
@@ -1014,9 +1019,9 @@
 
         <div class="inspector-panel" data-panel="swatches">
           <div class="form-group">
-            <label class="form-label-row">
-              <span class="form-label">Sort Order<span class="help-tip" data-tip="How swatches are arranged in the palette. Similarity orders by closeness to the most common color.">?</span></span>
-            </label>
+            <div class="form-label-row">
+              <span class="form-label"><label for="sortModeSelect">Sort Order</label><span class="help-tip" tabindex="0" role="button" aria-label="Sort Order help" data-tip="How swatches are arranged in the palette. Similarity orders by closeness to the most common color.">?</span></span>
+            </div>
             <select id="sortModeSelect">
               <option value="gradient" selected>Smooth Gradient</option>
               <option value="dominance">Most Common</option>
@@ -1069,11 +1074,11 @@
       <!-- Stage Viewport Toolbar -->
       <div class="stage-toolbar">
         <div class="view-mode-tabs">
-          <button class="tab-btn active" id="tabSideBySide" data-mode="side">Side-by-Side</button>
-          <button class="tab-btn" id="tabResult" data-mode="result">Palette</button>
+          <button class="tab-btn active" aria-pressed="true" id="tabSideBySide" data-mode="side">Side-by-Side</button>
+          <button class="tab-btn" aria-pressed="false" id="tabResult" data-mode="result">Palette</button>
         </div>
 
-        <button class="btn btn-tool" id="btnEyedropper" title="Eyedropper (I): click the image to add a color">
+        <button class="btn btn-tool" id="btnEyedropper" aria-pressed="false" title="Eyedropper (I): click the image to add a color">
           <svg viewBox="0 0 16 16"><path d="M10.5 2.5l3 3-1.5 1.5-3-3z"/><path d="M9 4l3 3-6.5 6.5H2.5v-3z"/></svg>
           <span>Eyedropper</span>
         </button>
@@ -1138,14 +1143,14 @@
 
   <!-- Export Dialog Modal -->
   <div class="modal-backdrop" id="exportModal">
-    <div class="modal-card">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="exportModalTitle">
       <div class="modal-header">
-        <span>Export</span>
-        <button class="btn" data-close="exportModal">✕</button>
+        <span id="exportModalTitle">Export</span>
+        <button class="btn" data-close="exportModal" aria-label="Close">✕</button>
       </div>
       <div class="modal-body">
         <div class="form-group">
-          <label class="form-label">Format<span class="help-tip" data-tip="PNG swatch image, JSON color list, Aseprite/GIMP palette, CSS variables, or plain hex list.">?</span></label>
+          <span class="form-label"><label for="exportFormatSelect">Format</label><span class="help-tip" tabindex="0" role="button" aria-label="Format help" data-tip="PNG swatch image, JSON color list, Aseprite/GIMP palette, CSS variables, or plain hex list.">?</span></span>
           <select id="exportFormatSelect">
             <option value="png" selected>PNG</option>
             <option value="json">JSON</option>
@@ -1157,7 +1162,7 @@
 
         <div class="form-group" id="pngExportOptions">
           <div class="form-group">
-            <label class="form-label">Layout<span class="help-tip" data-tip="Arrangement of the color tiles in the image. Match Preview arranges them like the on-screen palette, including its tile shape.">?</span></label>
+            <span class="form-label"><label for="pngLayoutSelect">Layout</label><span class="help-tip" tabindex="0" role="button" aria-label="Layout help" data-tip="Arrangement of the color tiles in the image. Match Preview arranges them like the on-screen palette, including its tile shape.">?</span></span>
             <select id="pngLayoutSelect">
               <option value="strip_h" selected>Horizontal</option>
               <option value="strip_v">Vertical</option>
@@ -1166,7 +1171,7 @@
             </select>
           </div>
           <div class="form-group">
-            <label class="form-label">Swatch Size<span class="help-tip" data-tip="Pixel size of each tile; 1px makes a lookup texture.">?</span></label>
+            <span class="form-label"><label for="pngBlockSizeSelect">Swatch Size</label><span class="help-tip" tabindex="0" role="button" aria-label="Swatch Size help" data-tip="Pixel size of each tile; 1px makes a lookup texture.">?</span></span>
             <select id="pngBlockSizeSelect">
               <option value="1">1px (Texture)</option>
               <option value="8">8px</option>
@@ -1177,17 +1182,17 @@
           <label class="checkbox-label">
             <input type="checkbox" id="pngLabelsToggle">
             <span>Show hex labels</span>
-            <span class="help-tip" data-tip="Prints each hex code beside or under its tile (not on 1px textures).">?</span>
+            <span class="help-tip" tabindex="0" role="button" aria-label="Hex labels help" data-tip="Prints each hex code beside or under its tile (not on 1px textures).">?</span>
           </label>
         </div>
 
         <div class="form-group">
-          <label class="form-label">Filename<span class="help-tip" data-tip="Name used when downloading.">?</span></label>
+          <span class="form-label"><label for="exportFilenameInput">Filename</label><span class="help-tip" tabindex="0" role="button" aria-label="Filename help" data-tip="Name used when downloading.">?</span></span>
           <input type="text" id="exportFilenameInput" value="sample_palette.png" spellcheck="false">
         </div>
 
         <div class="form-group">
-          <label class="form-label">Preview</label>
+          <label class="form-label" for="exportPreviewText">Preview</label>
           <textarea id="exportPreviewText" class="export-preview-text" rows="6" readonly></textarea>
           <div class="export-preview-png" id="exportPreviewPngWrap">
             <img id="exportPreviewPngImg" alt="PNG preview">
@@ -1203,10 +1208,10 @@
 
   <!-- Hotkeys Modal Dialog -->
   <div class="modal-backdrop" id="hotkeysModal">
-    <div class="modal-card">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="hotkeysModalTitle">
       <div class="modal-header">
-        <span>Help &amp; Shortcuts</span>
-        <button class="btn" data-close="hotkeysModal">✕</button>
+        <span id="hotkeysModalTitle">Help &amp; Shortcuts</span>
+        <button class="btn" data-close="hotkeysModal" aria-label="Close">✕</button>
       </div>
       <div class="modal-body">
         <table class="hotkey-table">
@@ -1223,7 +1228,7 @@
             <tr><td><kbd>Pinch</kbd></td><td>Zoom in / out (touch)</td></tr>
             <tr><td><kbd>+</kbd> / <kbd>-</kbd></td><td>Zoom in / out</td></tr>
             <tr><td><kbd>R</kbd></td><td>Fit canvas to screen</td></tr>
-            <tr><td><kbd>1</kbd> / <kbd>3</kbd></td><td>Side-by-Side / Palette view</td></tr>
+            <tr><td><kbd>1</kbd> / <kbd>2</kbd></td><td>Side-by-Side / Palette view</td></tr>
             <tr><td><kbd>Space</kbd></td><td>Toggle square grid in Palette view</td></tr>
             <tr><td><kbd>I</kbd></td><td>Toggle eyedropper</td></tr>
             <tr><td><kbd>Enter</kbd></td><td>Re-extract palette</td></tr>
@@ -1248,10 +1253,10 @@
 
   <!-- About Modal Dialog -->
   <div class="modal-backdrop" id="aboutModal">
-    <div class="modal-card">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="aboutModalTitle">
       <div class="modal-header">
-        <span>About Img2Palette</span>
-        <button class="btn" data-close="aboutModal">✕</button>
+        <span id="aboutModalTitle">About Img2Palette</span>
+        <button class="btn" data-close="aboutModal" aria-label="Close">✕</button>
       </div>
       <div class="modal-body">
         <div class="about-head">
@@ -1551,8 +1556,9 @@
   /**
    * Normalize input pixels to flat array of [r, g, b] samples.
    * Supports RGBA Uint8ClampedArray/Uint8Array, RGB arrays, and object arrays.
+   * Pass channels = 3 or 4 to disambiguate flat arrays whose length is divisible by 12.
    */
-  function parsePixels(pixels, quality = 1) {
+  function parsePixels(pixels, quality = 1, channels) {
     if (!pixels) return [];
     const samples = [];
     const q = Math.max(1, Math.floor(quality || 1));
@@ -1575,7 +1581,8 @@
       }
 
       // TypedArray or flat number array
-      const isRgba = pixels.length % 4 === 0 && pixels.length >= 4;
+      const isRgba =
+        channels === 4 ? true : channels === 3 ? false : pixels.length % 4 === 0 && pixels.length >= 4;
       const step = isRgba ? 4 * q : 3 * q;
 
       if (isRgba) {
@@ -1689,35 +1696,76 @@
    * @param {(k: number) => Array<{ r: number, g: number, b: number, count: number }>} quantize
    * @param {number} targetK
    * @param {Array<{ r: number, g: number, b: number }>} lockedColors
+   * @param {Array<[number, number, number]>} [samples]
    */
-  function quantizeAroundLocked(quantize, targetK, lockedColors) {
-    const locked = lockedColors.slice(0, targetK).map((c) => {
+  function quantizeAroundLocked(quantize, targetK, lockedColors, samples) {
+    const effectiveK = Math.max(targetK, lockedColors.length);
+    const locked = lockedColors.map((c) => {
       const r = Math.max(0, Math.min(255, Math.round(c.r)));
       const g = Math.max(0, Math.min(255, Math.round(c.g)));
       const b = Math.max(0, Math.min(255, Math.round(c.b)));
-      return { r, g, b, hex: rgbToHex(r, g, b), count: 1, locked: true };
+      return { r, g, b, hex: rgbToHex(r, g, b), count: 0, locked: true };
     });
-    const remainingK = targetK - locked.length;
-    if (remainingK <= 0) return locked;
+    const remainingK = effectiveK - locked.length;
 
-    const lockedLab = locked.map((c) => rgbToOklab(c.r, c.g, c.b));
-    const isClear = (s) => {
-      const p = rgbToOklab(s.r, s.g, s.b);
-      return lockedLab.every((q) => Math.hypot(p.L - q.L, p.a - q.a, p.b - q.b) >= MIN_SWATCH_DIST);
-    };
+    let kept = [];
+    if (remainingK > 0) {
+      const lockedLab = locked.map((c) => rgbToOklab(c.r, c.g, c.b));
+      const isClear = (s) => {
+        const p = rgbToOklab(s.r, s.g, s.b);
+        return lockedLab.every((q) => Math.hypot(p.L - q.L, p.a - q.a, p.b - q.b) >= MIN_SWATCH_DIST);
+      };
 
-    let request = remainingK;
-    let kept;
-    for (;;) {
-      const generated = quantize(request);
-      kept = generated.filter(isClear);
-      // Quantizers cap at 256 colors, so an exhausted image or the cap ends the loop
-      if (kept.length >= remainingK || generated.length < request) break;
-      request += remainingK - kept.length;
+      const MAX_REQUEST = 256;
+      let request = Math.min(MAX_REQUEST, remainingK);
+      for (let attempt = 0; attempt < 16; attempt++) {
+        const generated = quantize(request);
+        kept = generated.filter(isClear);
+        if (kept.length >= remainingK || generated.length < request || request >= MAX_REQUEST) break;
+        const rejected = generated.length - kept.length;
+        request = Math.min(MAX_REQUEST, request + Math.max(remainingK - kept.length, rejected));
+      }
+      // One split can clear two swatches at once; drop the smallest overshoot
+      if (kept.length > remainingK) kept = kept.sort((a, b) => b.count - a.count).slice(0, remainingK);
     }
-    // One split can clear two swatches at once; drop the smallest overshoot
-    if (kept.length > remainingK) kept = kept.sort((a, b) => b.count - a.count).slice(0, remainingK);
-    return [...locked, ...kept];
+
+    const result = [...locked, ...kept];
+
+    // Recompute pixel coverage across locked and unlocked swatches so dominance/similarity sorts and % stay accurate
+    if (locked.length > 0 && samples && samples.length > 0 && result.length > 0) {
+      const resultLabs = result.map((c) => rgbToOklab(c.r, c.g, c.b));
+      const sub = subsample(samples, Math.max(4096, Math.floor(524288 / result.length)));
+      const scale = samples.length / sub.length;
+      const counts = new Uint32Array(result.length);
+      const cache = new Map();
+      for (let i = 0; i < sub.length; i++) {
+        const s = sub[i];
+        const key = (s[0] << 16) | (s[1] << 8) | s[2];
+        let bestIdx = cache.get(key);
+        if (bestIdx === undefined) {
+          const lab = rgbToOklab(s[0], s[1], s[2]);
+          let bestDist = Infinity;
+          bestIdx = 0;
+          for (let j = 0; j < resultLabs.length; j++) {
+            const dL = lab.L - resultLabs[j].L;
+            const da = lab.a - resultLabs[j].a;
+            const db = lab.b - resultLabs[j].b;
+            const d = dL * dL + da * da + db * db;
+            if (d < bestDist) {
+              bestDist = d;
+              bestIdx = j;
+            }
+          }
+          cache.set(key, bestIdx);
+        }
+        counts[bestIdx]++;
+      }
+      for (let j = 0; j < result.length; j++) {
+        result[j].count = Math.round(counts[j] * scale);
+      }
+    }
+
+    return result;
   }
 
   /**
@@ -1732,15 +1780,16 @@
    * @returns {Array<{ r: number, g: number, b: number, hex: string, count: number, locked: boolean }>}
    */
   function kmeans(pixels, k, lockedColors = [], quality = 1, maxIterations = 25, mode = 'balanced') {
-    const targetK = Math.max(1, Math.min(256, Math.floor(k || 16)));
+    const validLocked = Array.isArray(lockedColors) ? lockedColors : [];
+    const targetK = Math.max(1, Math.min(256, Math.floor(k || 16)), validLocked.length);
 
     // Lloyd's cost is samples x k x iterations, so samples are capped to a fixed work budget of ~2M distance
     // evaluations per iteration: small palettes see every pixel, 256 colors see 8192 samples.
     const samples = subsample(parsePixels(pixels, quality), Math.max(8192, Math.floor(2097152 / targetK)));
 
     if (samples.length === 0) {
-      if (lockedColors && lockedColors.length > 0) {
-        return lockedColors.slice(0, targetK).map((c) => ({
+      if (validLocked.length > 0) {
+        return validLocked.map((c) => ({
           r: c.r,
           g: c.g,
           b: c.b,
@@ -1761,7 +1810,6 @@
     }
 
     // If unique colors <= targetK and no locked colors need preservation
-    const validLocked = Array.isArray(lockedColors) ? lockedColors : [];
     if (colorMap.size <= targetK && validLocked.length === 0) {
       const res = [];
       for (const [key, count] of colorMap.entries()) {
@@ -2058,13 +2106,13 @@
    * @returns {Array<{ r: number, g: number, b: number, hex: string, count: number, locked: boolean }>}
    */
   function buildWuPalette(pixels, maxColors, lockedColors = [], quality = 1) {
-    const targetK = Math.max(1, Math.min(256, Math.floor(maxColors || 16)));
-    const samples = parsePixels(pixels, quality);
     const validLocked = Array.isArray(lockedColors) ? lockedColors : [];
+    const targetK = Math.max(1, Math.min(256, Math.floor(maxColors || 16)), validLocked.length);
+    const samples = parsePixels(pixels, quality);
 
     if (samples.length === 0) {
       if (validLocked.length > 0) {
-        return validLocked.slice(0, targetK).map((c) => ({
+        return validLocked.map((c) => ({
           r: c.r,
           g: c.g,
           b: c.b,
@@ -2076,7 +2124,7 @@
       return [{ r: 0, g: 0, b: 0, hex: '#000000', count: 1, locked: false }];
     }
 
-    return quantizeAroundLocked((k) => wuQuantize(samples, k), targetK, validLocked);
+    return quantizeAroundLocked((k) => wuQuantize(samples, k), targetK, validLocked, samples);
   }
 
   /**
@@ -2323,13 +2371,13 @@
    * @returns {Array<{ r: number, g: number, b: number, hex: string, count: number, locked: boolean }>}
    */
   function buildMedianCutPalette(pixels, maxColors, lockedColors = [], quality = 1) {
-    const targetK = Math.max(1, Math.min(256, Math.floor(maxColors || 16)));
-    const samples = parsePixels(pixels, quality);
     const validLocked = Array.isArray(lockedColors) ? lockedColors : [];
+    const targetK = Math.max(1, Math.min(256, Math.floor(maxColors || 16)), validLocked.length);
+    const samples = parsePixels(pixels, quality);
 
     if (samples.length === 0) {
       if (validLocked.length > 0) {
-        return validLocked.slice(0, targetK).map((c) => ({
+        return validLocked.map((c) => ({
           r: c.r,
           g: c.g,
           b: c.b,
@@ -2341,7 +2389,7 @@
       return [{ r: 0, g: 0, b: 0, hex: '#000000', count: 1, locked: false }];
     }
 
-    return quantizeAroundLocked((k) => medianCutQuantize(samples, k), targetK, validLocked);
+    return quantizeAroundLocked((k) => medianCutQuantize(samples, k), targetK, validLocked, samples);
   }
 
   /**
@@ -2442,13 +2490,13 @@
    * @returns {Array<{ r: number, g: number, b: number, hex: string, count: number, locked: boolean }>}
    */
   function buildKMeansFastPalette(pixels, maxColors, lockedColors = [], quality = 1, mode = 'balanced') {
-    const targetK = Math.max(1, Math.min(256, Math.floor(maxColors || 16)));
-    const samples = parsePixels(pixels, quality);
     const validLocked = Array.isArray(lockedColors) ? lockedColors : [];
+    const targetK = Math.max(1, Math.min(256, Math.floor(maxColors || 16)), validLocked.length);
+    const samples = parsePixels(pixels, quality);
 
     if (samples.length === 0) {
       if (validLocked.length > 0) {
-        return validLocked.slice(0, targetK).map((c) => ({
+        return validLocked.map((c) => ({
           r: c.r,
           g: c.g,
           b: c.b,
@@ -2866,11 +2914,16 @@
     median: (pixels, k, locked) => buildMedianCutPalette(pixels, k, locked),
   };
 
-  // Distinct opaque colors in RGBA data, counting stops once past limit
+  // Distinct opaque colors in RGBA data (falling back to all pixels if none are opaque), stopping once past limit
   function countColors(rgba, limit) {
     const seen = new Set();
     for (let i = 0; i < rgba.length && seen.size <= limit; i += 4) {
       if (rgba[i + 3] >= 128) seen.add((rgba[i] << 16) | (rgba[i + 1] << 8) | rgba[i + 2]);
+    }
+    if (seen.size === 0) {
+      for (let i = 0; i < rgba.length && seen.size <= limit; i += 4) {
+        seen.add((rgba[i] << 16) | (rgba[i + 1] << 8) | rgba[i + 2]);
+      }
     }
     return seen.size;
   }
@@ -2929,6 +2982,7 @@
    * Newline-separated hex codes.
    */
   function formatHexPalette(swatches) {
+    if (!swatches.length) return '';
     return swatches.map((s) => s.hex.toLowerCase()).join('\n') + '\n';
   }
 
@@ -2982,6 +3036,7 @@
     const state = {
       image: null,
       fileName: 'sample',
+      colorCaps: { exact: 256, wu: 256 },
       sourceCanvas: document.createElement('canvas'),
       samplingCanvas: document.createElement('canvas'),
       swatches: [], // { r, g, b, hex, count, locked }
@@ -3028,6 +3083,11 @@
       requestedColors = Math.min(256, Math.max(1, n));
       paramColorCount.value = requestedColors;
     }
+    function updateColorCap() {
+      const cap = quantizerAlgorithmSelect.value === 'wu' ? state.colorCaps.wu : state.colorCaps.exact;
+      paramColorCount.max = valColorCount.max = String(Math.max(1, cap));
+      paramColorCount.value = requestedColors;
+    }
     const quantizerAlgorithmSelect = $('quantizerAlgorithmSelect');
     const extractionModeSelect = $('extractionModeSelect');
     const samplingQualitySelect = $('samplingQualitySelect');
@@ -3053,8 +3113,10 @@
       try {
         await navigator.clipboard.writeText(text);
         setStatusMessage(okMsg);
+        return true;
       } catch (err) {
         setStatusMessage('Clipboard copy failed: ' + err);
+        return false;
       }
     }
 
@@ -3078,7 +3140,9 @@
       };
       // A worker that can't start (e.g. blocked by the page's origin) errors asynchronously: rerun its jobs here
       worker.onerror = () => {
+        const failed = worker;
         worker = null;
+        if (failed) failed.terminate();
         for (const job of pendingJobs.values()) job.runHere();
         pendingJobs.clear();
       };
@@ -3103,18 +3167,52 @@
 
     // --- Image Loading ---
 
-    function loadImageFromSource(src, name) {
+    // Count distinct 24-bit colors and 5-bit Wu bins strip-by-strip to avoid full-bitmap readback
+    function countImageColors(ctx, w, h, limit = 255) {
+      const STRIP_H = 64;
+      const exactSeen = new Set();
+      const wuSeen = new Set();
+      for (let y = 0; y < h && wuSeen.size <= limit; y += STRIP_H) {
+        const rows = Math.min(STRIP_H, h - y);
+        const data = ctx.getImageData(0, y, w, rows).data;
+        for (let i = 0; i < data.length && wuSeen.size <= limit; i += 4) {
+          if (data[i + 3] < 128) continue;
+          const r = data[i], g = data[i + 1], b = data[i + 2];
+          if (exactSeen.size <= limit) exactSeen.add((r << 16) | (g << 8) | b);
+          wuSeen.add(((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3));
+        }
+      }
+      // Mirror parsePixels: if every pixel is translucent/transparent, count all pixels regardless of alpha
+      if (exactSeen.size === 0) {
+        for (let y = 0; y < h && wuSeen.size <= limit; y += STRIP_H) {
+          const rows = Math.min(STRIP_H, h - y);
+          const data = ctx.getImageData(0, y, w, rows).data;
+          for (let i = 0; i < data.length && wuSeen.size <= limit; i += 4) {
+            const r = data[i], g = data[i + 1], b = data[i + 2];
+            if (exactSeen.size <= limit) exactSeen.add((r << 16) | (g << 8) | b);
+            wuSeen.add(((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3));
+          }
+        }
+      }
+      return { exact: Math.max(1, exactSeen.size), wu: Math.max(1, wuSeen.size) };
+    }
+
+    let loadSeq = 0;
+    function loadImageFromSource(src, name, revokeOnDone = false) {
+      const seq = ++loadSeq;
       const img = new Image();
+      const cleanup = () => { if (revokeOnDone) URL.revokeObjectURL(src); };
       img.onload = () => {
+        cleanup();
+        if (seq !== loadSeq) return;
         state.image = img;
         state.fileName = name;
         state.sourceCanvas.width = img.naturalWidth;
         state.sourceCanvas.height = img.naturalHeight;
         sourceCtx.drawImage(img, 0, 0);
-        // The slider can't ask for more colors than the image holds
-        const cap = String(Math.max(1, PaletteEngine.countColors(sourceCtx.getImageData(0, 0, img.naturalWidth, img.naturalHeight).data, 255)));
-        paramColorCount.max = valColorCount.max = cap;
-        paramColorCount.value = requestedColors;
+        // The slider can't ask for more colors than the image (or Wu's 5-bit bins) holds
+        state.colorCaps = countImageColors(sourceCtx, img.naturalWidth, img.naturalHeight, 255);
+        updateColorCap();
         updateLabels();
 
         mainCanvas.width = img.naturalWidth;
@@ -3132,15 +3230,21 @@
         zoomFit();
         extract();
       };
-      img.onerror = () => setStatusMessage("Couldn't open that file as an image.", 3000);
+      img.onerror = () => {
+        cleanup();
+        if (seq === loadSeq) setStatusMessage("Couldn't open that file as an image.", 3000);
+      };
       img.src = src;
     }
 
     function loadFile(file, name) {
       if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (evt) => loadImageFromSource(evt.target.result, name || file.name.replace(/\.[^/.]+$/, '') || 'image');
-      reader.readAsDataURL(file);
+      if (file.type && !file.type.startsWith('image/')) {
+        setStatusMessage("Couldn't open that file as an image.", 3000);
+        return;
+      }
+      const url = URL.createObjectURL(file);
+      loadImageFromSource(url, name || file.name.replace(/\.[^/.]+$/, '') || 'image', true);
     }
 
     // Image pixels downscaled to the sampling resolution, as RGBA bytes
@@ -3188,8 +3292,10 @@
       const requestId = ++state.requestId;
       const started = performance.now();
       try {
-        const palette = await runEngine('extractPalette', getSamplingPixels(), parseInt(paramColorCount.value, 10), {
-          lockedColors: state.swatches.filter((s) => s.locked).map(({ r, g, b }) => ({ r, g, b })),
+        const lockedColors = state.swatches.filter((s) => s.locked).map(({ r, g, b }) => ({ r, g, b }));
+        const targetK = Math.max(parseInt(paramColorCount.value, 10) || 1, lockedColors.length);
+        const palette = await runEngine('extractPalette', getSamplingPixels(), targetK, {
+          lockedColors,
           sortMode: sortModeSelect.value,
           mode: extractionModeSelect.value,
           quantizer: quantizerAlgorithmSelect.value
@@ -3267,16 +3373,22 @@
       }
     }
 
-    // Unlocking can free slots, so it re-extracts; locking only marks
+    // Unlocking can free slots, so it re-extracts (recording a single history step when extraction finishes)
     function setLocked(indices, locked) {
+      if (!indices.length) return;
       indices.forEach((i) => { state.swatches[i].locked = locked; });
       supersedePending();
-      pushHistory();
-      if (!locked && state.image) extract();
-      else renderPalette();
+      if (!locked && state.image) {
+        renderPalette();
+        extract();
+      } else {
+        pushHistory();
+        renderPalette();
+      }
     }
 
     function removeSwatches(indices) {
+      if (!indices.length) return;
       const drop = new Set(indices);
       state.swatches = state.swatches.filter((_, i) => !drop.has(i));
       clearSelection();
@@ -3286,6 +3398,7 @@
     }
 
     function setSwatchColor(idx, hex, record) {
+      if (idx === undefined || !state.swatches[idx]) return;
       const rgb = PaletteEngine.hexToRgb(hex);
       if (!rgb) {
         setStatusMessage(`"${hex}" isn't a hex color.`);
@@ -3407,12 +3520,17 @@
       paletteBoardGrid.style.gridTemplateRows = `repeat(${Math.max(1, Math.ceil(k / cols))}, 1fr)`;
       paletteBoardGrid.replaceChildren(...state.swatches.map((s, idx) => {
         const el = document.createElement('div');
+        const label = `${upperHex(s)} · RGB(${s.r}, ${s.g}, ${s.b}) · ${(s.count / total * 100).toFixed(1)}%${s.locked ? ' · locked' : ''}`;
         el.className = 'palette-square-swatch';
         el.classList.toggle('active', state.selected.has(idx));
         el.classList.toggle('locked', s.locked);
         el.style.backgroundColor = s.hex;
         el.dataset.idx = String(idx);
-        el.title = `${upperHex(s)} · RGB(${s.r}, ${s.g}, ${s.b}) · ${(s.count / total * 100).toFixed(1)}%${s.locked ? ' · locked' : ''}`;
+        el.tabIndex = 0;
+        el.setAttribute('role', 'button');
+        el.setAttribute('aria-label', label);
+        el.setAttribute('aria-pressed', String(state.selected.has(idx)));
+        el.title = label;
         return el;
       }));
 
@@ -3479,14 +3597,31 @@
       }));
     }
 
-    paletteBoardGrid.addEventListener('click', (e) => {
-      const el = e.target.closest('.palette-square-swatch');
-      if (!el || state.dragMoved) return;
-      toggleSelect(parseInt(el.dataset.idx, 10), e.shiftKey);
+    function activateSwatchEl(el, shiftKey) {
+      const idx = parseInt(el.dataset.idx, 10);
+      toggleSelect(idx, shiftKey);
       renderPalette();
       const idxs = [...state.selected].sort((a, b) => a - b);
       if (idxs.length === 1) copyText(upperHex(state.swatches[idxs[0]]), `Copied ${upperHex(state.swatches[idxs[0]])}`);
       else if (idxs.length > 1) copyText(idxs.map((i) => upperHex(state.swatches[i])).join(', '), `Copied ${idxs.length} hex codes`);
+    }
+
+    paletteBoardGrid.addEventListener('click', (e) => {
+      const el = e.target.closest('.palette-square-swatch');
+      if (!el || state.dragMoved) return;
+      activateSwatchEl(el, e.shiftKey);
+    });
+
+    paletteBoardGrid.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const el = e.target.closest('.palette-square-swatch');
+      if (!el) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const idx = parseInt(el.dataset.idx, 10);
+      activateSwatchEl(el, e.shiftKey);
+      const next = paletteBoardGrid.children[idx];
+      if (next) next.focus();
     });
 
     // --- Interactive Viewport & Pan / Zoom ---
@@ -3562,21 +3697,21 @@
     }
 
     function zoomIn() {
-      state.zoom = Math.min(32.0, state.zoom * 1.25);
-      updateTransform();
+      const rect = viewportArea.getBoundingClientRect();
+      zoomAt(1.25, rect.left + rect.width / 2, rect.top + rect.height / 2);
     }
 
     function zoomOut() {
-      state.zoom = Math.max(MIN_ZOOM, state.zoom * 0.8);
-      updateTransform();
+      const rect = viewportArea.getBoundingClientRect();
+      zoomAt(0.8, rect.left + rect.width / 2, rect.top + rect.height / 2);
     }
 
-    function zoomFit() {
+    function zoomFit(retries = 0) {
       if (!state.image) return;
       const vpW = Math.max(0, viewportArea.clientWidth - 32);
       const vpH = Math.max(0, viewportArea.clientHeight - 32);
       if (vpW <= 0 || vpH <= 0) {
-        requestAnimationFrame(zoomFit);
+        if (retries < 10) requestAnimationFrame(() => zoomFit(retries + 1));
         return;
       }
       const w = sidePaletteCard.offsetWidth;
@@ -3629,20 +3764,23 @@
       const startRow = Math.max(0, Math.floor((boxTop - originY) / stepY));
       const endRow = Math.min(mainCanvas.height, Math.ceil((boxBottom - originY) / stepY));
 
-      gridCtx.beginPath();
-      for (let col = startCol; col <= endCol; col++) {
-        const x = Math.round(originX + col * stepX) + 0.5;
-        gridCtx.moveTo(x, boxTop);
-        gridCtx.lineTo(x, boxBottom);
-      }
-      for (let row = startRow; row <= endRow; row++) {
-        const y = Math.round(originY + row * stepY) + 0.5;
-        gridCtx.moveTo(boxLeft, y);
-        gridCtx.lineTo(boxRight, y);
-      }
-      gridCtx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+      // Dual-contrast 1px lines stay legible over both dark and pure white pixels
       gridCtx.lineWidth = 1;
-      gridCtx.stroke();
+      for (const [offset, style] of [[0.5, 'rgba(0, 0, 0, 0.2)'], [1.5, 'rgba(255, 255, 255, 0.2)']]) {
+        gridCtx.beginPath();
+        for (let col = startCol; col <= endCol; col++) {
+          const x = Math.round(originX + col * stepX) + offset;
+          gridCtx.moveTo(x, boxTop);
+          gridCtx.lineTo(x, boxBottom);
+        }
+        for (let row = startRow; row <= endRow; row++) {
+          const y = Math.round(originY + row * stepY) + offset;
+          gridCtx.moveTo(boxLeft, y);
+          gridCtx.lineTo(boxRight, y);
+        }
+        gridCtx.strokeStyle = style;
+        gridCtx.stroke();
+      }
     }
 
     // Image pixel under the pointer, or null off the image
@@ -3687,6 +3825,7 @@
 
     // A touch samples on lift rather than on contact, so a second finger starting a pinch can cancel it
     let pendingPick = null;
+    let touchPicking = false;
 
     function pickAt(coords) {
       const px = getPixelAt(coords.x, coords.y);
@@ -3695,11 +3834,14 @@
     }
 
     viewportArea.addEventListener('pointerdown', (e) => {
+      if ($('inspector').classList.contains('open')) setInspectorOpen(false);
       if (e.pointerType === 'touch') {
         pinch.set(e.pointerId, e);
         if (pinch.size >= 2) {
           state.isPanning = false;
           pendingPick = null;
+          touchPicking = false;
+          loupe.style.display = 'none';
           pinchDist = 0;
           pinchMove();
           return;
@@ -3710,8 +3852,13 @@
       if (e.button === 0 && state.eyedropper) {
         const coords = imageCoordsAt(e);
         if (coords) {
-          if (e.pointerType === 'touch') pendingPick = coords;
-          else pickAt(coords);
+          if (e.pointerType === 'touch') {
+            pendingPick = coords;
+            touchPicking = true;
+            updateLoupe(e);
+          } else {
+            pickAt(coords);
+          }
           return;
         }
       }
@@ -3737,12 +3884,19 @@
         state.panLastY = e.clientY;
         updateTransform();
       }
-      if (state.eyedropper) updateLoupe(e);
+      if (state.eyedropper) {
+        if (e.pointerType === 'touch' && touchPicking) {
+          pendingPick = imageCoordsAt(e);
+        }
+        updateLoupe(e);
+      }
     });
 
     function endDrag(e) {
       if (e.type === 'pointerup' && pendingPick) pickAt(pendingPick);
       pendingPick = null;
+      touchPicking = false;
+      if (e.pointerType === 'touch') loupe.style.display = 'none';
       pinch.delete(e.pointerId);
       state.isPanning = false;
       viewportArea.classList.remove('panning');
@@ -3750,8 +3904,18 @@
     window.addEventListener('pointerup', endDrag);
     window.addEventListener('pointercancel', endDrag);
 
+    let lastResizeW = window.innerWidth;
     window.addEventListener('resize', () => {
-      if (state.image) zoomFit();
+      syncInspectorDrawer();
+      if (!state.image) return;
+      const widthChanged = Math.abs(window.innerWidth - lastResizeW) > 1;
+      lastResizeW = window.innerWidth;
+      // Mobile soft keyboards shrink viewport height without changing width; keep zoom/pan intact
+      if (!widthChanged && document.activeElement && document.activeElement.matches('input, textarea')) {
+        updateTransform();
+      } else {
+        zoomFit();
+      }
     });
 
     $('btnZoomIn').onclick = zoomIn;
@@ -3770,6 +3934,7 @@
     function setEyedropper(on) {
       state.eyedropper = on;
       btnEyedropper.classList.toggle('active', on);
+      btnEyedropper.setAttribute('aria-pressed', String(on));
       viewportArea.classList.toggle('eyedropper-active', on);
       if (!on) loupe.style.display = 'none';
     }
@@ -3783,8 +3948,9 @@
       const px = getPixelAt(coords.x, coords.y);
       loupe.style.display = 'flex';
       let lx = e.clientX + 16;
-      let ly = e.clientY + 16;
+      let ly = e.pointerType === 'touch' ? e.clientY - 175 : e.clientY + 16;
       if (lx + 165 > window.innerWidth) lx = e.clientX - 168;
+      if (ly < 10) ly = e.clientY + 24;
       if (ly + 175 > window.innerHeight) ly = e.clientY - 175;
       loupe.style.left = `${Math.max(10, lx)}px`;
       loupe.style.top = `${Math.max(10, ly)}px`;
@@ -3806,7 +3972,11 @@
     // Palette view hides the image, so the eyedropper has nothing to sample there
     function setViewMode(mode) {
       state.viewMode = mode;
-      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
+      document.querySelectorAll('.tab-btn').forEach((b) => {
+        const active = b.dataset.mode === mode;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-pressed', String(active));
+      });
       sideImageCard.style.display = mode === 'side' ? '' : 'none';
       btnEyedropper.disabled = mode !== 'side';
       if (mode !== 'side') setEyedropper(false);
@@ -3826,6 +3996,8 @@
 
     function updateLabels() {
       valColorCount.value = paramColorCount.value;
+      const hasPreset = [...stylePresetSelect.options].some((o) => o.value === paramColorCount.value);
+      stylePresetSelect.value = hasPreset ? paramColorCount.value : '';
       // Wu and Median Cut don't weight colors, so balance only applies to the K-Means quantizers
       $('balanceGroup').style.display = quantizerAlgorithmSelect.value.startsWith('kmeans') ? 'flex' : 'none';
     }
@@ -3836,13 +4008,15 @@
       scheduleExtract();
     });
     valColorCount.addEventListener('change', () => {
+      const prev = paramColorCount.value;
       const n = parseInt(valColorCount.value, 10);
       if (!Number.isNaN(n)) setColorCount(n);
       updateLabels();
-      scheduleExtract();
+      if (paramColorCount.value !== prev) scheduleExtract();
     });
     [quantizerAlgorithmSelect, extractionModeSelect, samplingQualitySelect].forEach((el) => {
       el.addEventListener('change', () => {
+        if (el === quantizerAlgorithmSelect) updateColorCap();
         updateLabels();
         scheduleExtract();
       });
@@ -3853,11 +4027,12 @@
     });
 
     function applyDefaults() {
-      setColorCount(DEFAULTS.colors);
       quantizerAlgorithmSelect.value = DEFAULTS.quantizer;
       extractionModeSelect.value = DEFAULTS.mode;
       samplingQualitySelect.value = DEFAULTS.sampling;
       sortModeSelect.value = DEFAULTS.sort;
+      setColorCount(DEFAULTS.colors);
+      updateColorCap();
       updateLabels();
     }
 
@@ -3884,7 +4059,11 @@
     const inspectorPanels = document.querySelectorAll('.inspector-panel');
     segButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
-        segButtons.forEach((b) => b.classList.toggle('active', b === btn));
+        segButtons.forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle('active', active);
+          b.setAttribute('aria-selected', String(active));
+        });
         inspectorPanels.forEach((p) => p.classList.toggle('active', p.dataset.panel === btn.dataset.segment));
       });
     });
@@ -3897,16 +4076,18 @@
     const selectedIndices = () => [...state.selected].filter((i) => i < state.swatches.length);
     $('btnSelLock').onclick = () => {
       const [i] = selectedIndices();
+      if (i === undefined) return;
       setLocked([i], !state.swatches[i].locked);
     };
     $('btnSelMultiLock').onclick = () => {
       const idxs = selectedIndices();
+      if (!idxs.length) return;
       setLocked(idxs, idxs.some((i) => !state.swatches[i].locked));
     };
     $('btnSelRemove').onclick = () => removeSwatches(selectedIndices());
     $('btnSelMultiRemove').onclick = () => removeSwatches(selectedIndices());
     $('selColor').addEventListener('input', (e) => setSwatchColor(selectedIndices()[0], e.target.value, false));
-    $('selColor').addEventListener('change', () => pushHistory());
+    $('selColor').addEventListener('change', () => { if (selectedIndices().length === 1) pushHistory(); });
     $('selHex').addEventListener('change', (e) => setSwatchColor(selectedIndices()[0], e.target.value, true));
 
     // --- File Open, Sample, Drag & Drop, Paste ---
@@ -3917,7 +4098,9 @@
       // Clear so picking the same file again still fires change
       e.target.value = '';
     };
-    $('btnSample').onclick = () => loadImageFromSource(SAMPLE_IMAGE_B64, 'sample');
+    const loadSampleImage = () => loadImageFromSource(SAMPLE_IMAGE_B64, 'sample');
+    $('btnSample').onclick = loadSampleImage;
+    $('btnSampleMenu').onclick = loadSampleImage;
 
     const dropOverlay = $('dropOverlay');
     window.addEventListener('dragover', (e) => {
@@ -3967,6 +4150,8 @@
     }
 
     const LABEL_FONT = '9px monospace';
+    const MAX_EXPORT_DIM = 8192;
+    const MAX_EXPORT_AREA = 16777216;
 
     function renderPngPalette(swatches, { layout, blockSize, showLabels }) {
       const labels = showLabels && blockSize > 1;
@@ -3980,24 +4165,51 @@
       let tileH = blockSize;
       let place;
       if (layout === 'strip_v') {
-        const rowH = labels ? Math.max(blockSize, 12) : blockSize;
-        canvas.width = blockSize + (labels ? 64 : 0);
+        const labelPad = labels ? 64 : 0;
+        const maxRowH = Math.max(1, Math.floor(MAX_EXPORT_DIM / n));
+        let rowH = Math.min(maxRowH, labels ? Math.max(blockSize, 12) : blockSize);
+        tileH = Math.min(tileH, rowH);
+        tileW = Math.min(tileW, Math.max(1, MAX_EXPORT_DIM - labelPad));
+        canvas.width = tileW + labelPad;
         canvas.height = n * rowH;
-        place = (i) => ({ x: 0, y: i * rowH, lx: blockSize + 6, ly: i * rowH + rowH / 2, align: 'left' });
+        place = (i) => ({
+          x: 0,
+          y: i * rowH + Math.floor((rowH - tileH) / 2),
+          lx: tileW + 6,
+          ly: i * rowH + rowH / 2,
+          align: 'left'
+        });
       } else {
         const cols = layout === 'grid' ? Math.ceil(Math.sqrt(n)) : layout === 'preview' ? gridColumns(n) : n;
+        const rows = Math.ceil(n / cols);
         if (layout === 'preview') {
           // Tile shape of the on-screen mosaic, which splits the source image's area into cols x rows;
           // the shorter side is the swatch size
-          const rows = Math.ceil(n / cols);
           const aspect = (state.sourceCanvas.width / cols) / (state.sourceCanvas.height / rows);
           if (aspect >= 1) tileW = Math.round(blockSize * aspect);
           else tileH = Math.round(blockSize / aspect);
         }
-        const cellW = Math.max(tileW, labelW);
-        const cellH = tileH + (labels ? 14 : 0);
+        const labelH = labels ? 14 : 0;
+        // Clamp tile size so wide banners or 256+ swatches never exceed browser canvas limits
+        const maxTileW = Math.max(1, Math.floor(MAX_EXPORT_DIM / cols));
+        const maxTileH = Math.max(1, Math.floor(MAX_EXPORT_DIM / rows) - labelH);
+        const dimScale = Math.min(1, maxTileW / tileW, maxTileH / tileH);
+        if (dimScale < 1) {
+          tileW = Math.max(1, Math.floor(tileW * dimScale));
+          tileH = Math.max(1, Math.floor(tileH * dimScale));
+        }
+        let cellW = Math.max(tileW, labelW);
+        let cellH = tileH + labelH;
+        const area = (cols * cellW) * (rows * cellH);
+        if (area > MAX_EXPORT_AREA) {
+          const areaScale = Math.sqrt(MAX_EXPORT_AREA / area);
+          tileW = Math.max(1, Math.floor(tileW * areaScale));
+          tileH = Math.max(1, Math.floor(tileH * areaScale));
+          cellW = Math.max(tileW, labelW);
+          cellH = tileH + labelH;
+        }
         canvas.width = cols * cellW;
-        canvas.height = Math.ceil(n / cols) * cellH;
+        canvas.height = rows * cellH;
         place = (i) => {
           const x = (i % cols) * cellW;
           const y = Math.floor(i / cols) * cellH;
@@ -4046,12 +4258,30 @@
       exportFilenameInput.value = `${base}.${EXPORT_EXT[exportFormatSelect.value]}`;
     }
 
+    let modalReturnFocus = null;
+    const FOCUSABLE_SEL = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+    function getOpenModal() {
+      return [...document.querySelectorAll('.modal-backdrop')].find((m) => m.style.display === 'flex') || null;
+    }
+
     function openModal(id) {
-      $(id).style.display = 'flex';
+      document.querySelectorAll('.modal-backdrop').forEach((m) => { m.style.display = 'none'; });
+      hideTooltip();
+      modalReturnFocus = document.activeElement;
+      const modal = $(id);
+      modal.style.display = 'flex';
+      const first = [...modal.querySelectorAll(FOCUSABLE_SEL)].find((el) => el.offsetParent !== null);
+      if (first) first.focus();
     }
 
     function closeModal(id) {
       $(id).style.display = 'none';
+      hideTooltip();
+      if (modalReturnFocus && typeof modalReturnFocus.focus === 'function') {
+        modalReturnFocus.focus();
+        modalReturnFocus = null;
+      }
     }
 
     $('btnExportModal').onclick = () => {
@@ -4080,23 +4310,36 @@
       const format = exportFormatSelect.value;
       const filename = exportFilenameInput.value.trim() || `${state.fileName}_palette.${EXPORT_EXT[format]}`;
       if (format === 'png') {
-        renderPngPalette(state.swatches, pngOptions()).toBlob((blob) => triggerDownload(blob, filename), 'image/png');
+        renderPngPalette(state.swatches, pngOptions()).toBlob((blob) => {
+          if (!blob) {
+            setStatusMessage('PNG export failed: palette image is too large.', 3000);
+            return;
+          }
+          triggerDownload(blob, filename);
+          closeModal('exportModal');
+          setStatusMessage(`Downloaded ${filename}`);
+        }, 'image/png');
       } else {
         triggerDownload(new Blob([exportText(format)], { type: EXPORT_MIME[format] }), filename);
+        closeModal('exportModal');
+        setStatusMessage(`Downloaded ${filename}`);
       }
-      closeModal('exportModal');
-      setStatusMessage(`Downloaded ${filename}`);
     };
 
     $('btnCopyExport').onclick = async () => {
       const format = exportFormatSelect.value;
       if (format !== 'png') {
-        copyText(exportText(format), `Copied ${format.toUpperCase()} palette`);
-        closeModal('exportModal');
+        const ok = await copyText(exportText(format), `Copied ${format.toUpperCase()} palette`);
+        if (ok) closeModal('exportModal');
         return;
       }
       // Safari only allows the write during the click itself, so it gets the blob as a promise
-      const blob = new Promise(resolve => renderPngPalette(state.swatches, pngOptions()).toBlob(resolve, 'image/png'));
+      const blob = new Promise((resolve, reject) => {
+        renderPngPalette(state.swatches, pngOptions()).toBlob((b) => {
+          if (b) resolve(b);
+          else reject(new Error('palette image is too large'));
+        }, 'image/png');
+      });
       try {
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
         setStatusMessage('Palette image copied to clipboard.');
@@ -4121,18 +4364,44 @@
     $('btnAbout').onclick = () => openModal('aboutModal');
 
     const menuDropdown = $('menuDropdown');
-    $('btnMenu').onclick = (e) => {
+    const btnMenu = $('btnMenu');
+    function setMenuOpen(open) {
+      menuDropdown.classList.toggle('open', open);
+      btnMenu.setAttribute('aria-expanded', String(open));
+    }
+    btnMenu.onclick = (e) => {
       e.stopPropagation();
-      menuDropdown.classList.toggle('open');
+      setMenuOpen(!menuDropdown.classList.contains('open'));
     };
     document.addEventListener('click', (e) => {
-      if (!menuDropdown.contains(e.target)) menuDropdown.classList.remove('open');
+      if (!menuDropdown.contains(e.target)) setMenuOpen(false);
     });
     menuDropdown.querySelectorAll('.dropdown-item').forEach((item) => {
-      item.addEventListener('click', () => menuDropdown.classList.remove('open'));
+      item.addEventListener('click', () => setMenuOpen(false));
     });
 
-    $('btnInspector').onclick = () => $('inspector').classList.toggle('open');
+    const inspectorEl = $('inspector');
+    const btnInspector = $('btnInspector');
+    const drawerMedia = window.matchMedia('(max-width: 1100px)');
+    function syncInspectorDrawer() {
+      if (!drawerMedia.matches) {
+        inspectorEl.classList.remove('open');
+        inspectorEl.inert = false;
+        btnInspector.classList.remove('active');
+        btnInspector.setAttribute('aria-expanded', 'false');
+      } else {
+        const open = inspectorEl.classList.contains('open');
+        inspectorEl.inert = !open;
+        btnInspector.classList.toggle('active', open);
+        btnInspector.setAttribute('aria-expanded', String(open));
+      }
+    }
+    function setInspectorOpen(open) {
+      inspectorEl.classList.toggle('open', open);
+      syncInspectorDrawer();
+    }
+    btnInspector.onclick = () => setInspectorOpen(!inspectorEl.classList.contains('open'));
+    syncInspectorDrawer();
 
     // Themed (base-select) dropdowns open their list on Up/Down; step the value instead, like a native select
     if (CSS.supports('appearance', 'base-select')) {
@@ -4152,15 +4421,38 @@
 
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        document.querySelectorAll('.modal-backdrop').forEach((m) => { m.style.display = 'none'; });
-        menuDropdown.classList.remove('open');
+        const openModalEl = getOpenModal();
+        if (openModalEl) closeModal(openModalEl.id);
+        setMenuOpen(false);
+        if (inspectorEl.classList.contains('open')) setInspectorOpen(false);
+        hideTooltip();
         setEyedropper(false);
         return;
       }
 
+      const openModalEl = getOpenModal();
+      if (openModalEl) {
+        // Keep Tab focus trapped inside the open dialog
+        if (e.key === 'Tab') {
+          const focusables = [...openModalEl.querySelectorAll(FOCUSABLE_SEL)].filter((el) => el.offsetParent !== null);
+          if (focusables.length) {
+            const first = focusables[0];
+            const last = focusables[focusables.length - 1];
+            if (e.shiftKey && document.activeElement === first) {
+              e.preventDefault();
+              last.focus();
+            } else if (!e.shiftKey && document.activeElement === last) {
+              e.preventDefault();
+              first.focus();
+            }
+          }
+        }
+        return;
+      }
+
       if (e.target && e.target.matches && e.target.matches('input, textarea, select')) return;
-      // Enter on a focused button or link activates it rather than re-extracting
-      if (e.key === 'Enter' && e.target.closest && e.target.closest('button, a')) return;
+      // Enter/Space on a focused button or link activates it rather than triggering global shortcuts
+      if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('button, a, [role="button"]')) return;
 
       const key = e.key.toLowerCase();
       if (e.ctrlKey || e.metaKey) {
@@ -4177,12 +4469,14 @@
         return;
       }
 
+      if (e.altKey) return;
+
       if (e.key === '?' || (e.shiftKey && e.key === '/')) {
         e.preventDefault();
         openModal('hotkeysModal');
       } else if (e.key === '1') {
         setViewMode('side');
-      } else if (e.key === '3') {
+      } else if (e.key === '2' || e.key === '3') {
         setViewMode('result');
       } else if (e.key === ' ') {
         e.preventDefault();
@@ -4211,28 +4505,44 @@
 
     // Floating Help Tooltips
     const floatingTooltipEl = $('floatingTooltip');
-    document.querySelectorAll('.help-tip').forEach((tip) => {
-      tip.addEventListener('mouseenter', () => {
-        floatingTooltipEl.textContent = tip.getAttribute('data-tip');
-        floatingTooltipEl.style.display = 'block';
+    let activeTipEl = null;
+    function showTooltip(tip) {
+      activeTipEl = tip;
+      floatingTooltipEl.textContent = tip.getAttribute('data-tip');
+      floatingTooltipEl.style.display = 'block';
 
-        const rect = tip.getBoundingClientRect();
-        let left = rect.right + 10;
-        let top = rect.top - 4;
-        const tipW = floatingTooltipEl.offsetWidth;
-        const tipH = floatingTooltipEl.offsetHeight;
-        if (left + tipW > window.innerWidth - 10) left = Math.max(10, rect.left - tipW - 10);
-        if (top + tipH > window.innerHeight - 10) top = Math.max(10, window.innerHeight - tipH - 10);
-        floatingTooltipEl.style.left = left + 'px';
-        floatingTooltipEl.style.top = top + 'px';
-      });
-      tip.addEventListener('mouseleave', () => {
-        floatingTooltipEl.style.display = 'none';
+      const rect = tip.getBoundingClientRect();
+      let left = rect.right + 10;
+      let top = rect.top - 4;
+      const tipW = floatingTooltipEl.offsetWidth;
+      const tipH = floatingTooltipEl.offsetHeight;
+      if (left + tipW > window.innerWidth - 10) left = Math.max(10, rect.left - tipW - 10);
+      if (top + tipH > window.innerHeight - 10) top = Math.max(10, window.innerHeight - tipH - 10);
+      floatingTooltipEl.style.left = left + 'px';
+      floatingTooltipEl.style.top = top + 'px';
+    }
+    function hideTooltip() {
+      activeTipEl = null;
+      floatingTooltipEl.style.display = 'none';
+    }
+    document.querySelectorAll('.help-tip').forEach((tip) => {
+      tip.addEventListener('mouseenter', () => showTooltip(tip));
+      tip.addEventListener('mouseleave', hideTooltip);
+      tip.addEventListener('focus', () => showTooltip(tip));
+      tip.addEventListener('blur', hideTooltip);
+      tip.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (activeTipEl === tip && floatingTooltipEl.style.display === 'block') hideTooltip();
+        else showTooltip(tip);
       });
     });
-    document.querySelector('.inspector-panels').addEventListener('scroll', () => {
-      floatingTooltipEl.style.display = 'none';
-    }, { passive: true });
+    document.addEventListener('click', (e) => {
+      if (activeTipEl && !activeTipEl.contains(e.target)) hideTooltip();
+    });
+    document.querySelectorAll('.inspector-panels, .modal-body').forEach((el) => {
+      el.addEventListener('scroll', hideTooltip, { passive: true });
+    });
 
     // Initial Launch
     updateLabels();

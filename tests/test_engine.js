@@ -397,6 +397,72 @@ const isBlue = (c) => c.b > 200 && c.r < 50;
   assert.strictEqual(PaletteEngine.countColors(px, 255), 2, 'duplicate and transparent pixels ignored');
   const ramp = new Uint8ClampedArray(300 * 4).map((_, i) => (i % 4 === 3 ? 255 : Math.floor(i / 4)));
   assert.strictEqual(PaletteEngine.countColors(ramp, 255), 256);
+
+  // Fully semi-transparent image (all alpha < 128) falls back to counting all pixels, matching parsePixels
+  const semi = [];
+  for (let i = 0; i < 20; i++) semi.push(i * 12, 255 - i * 12, 100, 100);
+  assert.strictEqual(PaletteEngine.countColors(new Uint8ClampedArray(semi), 255), 20, 'semi-transparent fallback');
+  console.log('  Passed!');
+}
+
+{
+  console.log('Test: quantizeAroundLocked stays bounded on subtle gradients covered by a locked color');
+  const subtle = [];
+  for (let r = 120; r <= 135; r++)
+    for (let g = 120; g <= 135; g++)
+      for (let b = 120; b <= 135; b++)
+        subtle.push(r, g, b, 255);
+  const t0 = Date.now();
+  const med = PaletteEngine.buildMedianCutPalette(subtle, 16, [{ r: 128, g: 128, b: 128 }]);
+  const elapsed = Date.now() - t0;
+  assert.strictEqual(med.length, 1, 'returns the locked color when no clear colors exist');
+  assert.ok(elapsed < 1000, `Median Cut finishes promptly (${elapsed} ms)`);
+  console.log('  Passed!');
+}
+
+{
+  console.log('Test: locked colors keep real pixel coverage in Wu and Median Cut');
+  const domPx = pixelsOf([9000, [20, 40, 80]], [500, [200, 30, 30]], [500, [30, 200, 30]]);
+  for (const quantizer of ['wu', 'median', 'kmeans', 'kmeans_fast']) {
+    const pal = PaletteEngine.extractPalette(domPx, 3, {
+      quantizer,
+      sortMode: 'dominance',
+      lockedColors: [{ r: 20, g: 40, b: 80 }],
+    });
+    assert.strictEqual(pal[0].hex, '#142850', `${quantizer} keeps locked 90% color first in dominance sort`);
+    assert.ok(pal[0].count >= 8000, `${quantizer} assigns real pixel count (${pal[0].count})`);
+  }
+  console.log('  Passed!');
+}
+
+{
+  console.log('Test: locked colors are never silently dropped when lockedColors.length > k');
+  const px = pixelsOf([50, RED], [50, GREEN], [50, BLUE]);
+  const fiveLocked = [
+    { r: 10, g: 10, b: 10 },
+    { r: 60, g: 60, b: 60 },
+    { r: 120, g: 120, b: 120 },
+    { r: 180, g: 180, b: 180 },
+    { r: 240, g: 240, b: 240 },
+  ];
+  for (const quantizer of ['wu', 'median', 'kmeans', 'kmeans_fast']) {
+    const pal = PaletteEngine.extractPalette(px, 3, { quantizer, lockedColors: fiveLocked });
+    assert.strictEqual(pal.length, 5, `${quantizer} keeps all 5 locked colors`);
+    assert.ok(pal.every((c) => c.locked), `${quantizer} marks all 5 as locked`);
+  }
+  console.log('  Passed!');
+}
+
+{
+  console.log('Test: parsePixels honors explicit RGB channel count and formatHexPalette handles empty list');
+  const flatRgb4 = [255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 0];
+  assert.deepStrictEqual(PaletteEngine.parsePixels(flatRgb4, 1, 3), [
+    [255, 0, 0],
+    [0, 255, 0],
+    [0, 0, 255],
+    [255, 255, 0],
+  ]);
+  assert.strictEqual(PaletteEngine.formatHexPalette([]), '');
   console.log('  Passed!');
 }
 
